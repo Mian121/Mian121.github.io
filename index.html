@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Jor Puzzle</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#123c46">
+<style>
+:root{--bg:#123c46;--board:#0c2b33;--cell:#1b4a55;--text:#f4fbfa;--gold:#ffc83d}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:system-ui,sans-serif;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:env(safe-area-inset-top) 12px env(safe-area-inset-bottom);overscroll-behavior:none}
+header,#bar{width:min(92vw,60vh,420px);display:flex;justify-content:space-between;align-items:center;gap:8px}
+h1{font-size:2rem;font-weight:900;color:var(--gold)}
+button{border:0;border-radius:10px;padding:12px 18px;font-weight:700;font-size:1rem;background:var(--gold);color:#22200f}
+#board{width:min(92vw,60vh,420px);aspect-ratio:1;background:var(--board);border-radius:18px;padding:8px;display:grid;grid-template:repeat(4,1fr)/repeat(4,1fr);gap:8px;touch-action:none}
+.t{background:var(--cell);border-radius:12px;display:grid;place-items:center;font-weight:900;font-size:clamp(1.3rem,7vw,2rem);color:#14242a}
+.pop{animation:p .18s}
+@keyframes p{50%{transform:scale(1.1)}}
+#msg{min-height:1.5em;text-align:center}
+</style>
+</head>
+<body>
+<header><h1>Jor Puzzle</h1><button id="new">Naya game</button></header>
+<div id="bar"><span>Score: <b id="s">0</b></span><span>Best: <b id="b">0</b></span><button id="undo">Wapas</button></div>
+<div id="board" aria-label="Game board"></div>
+<p id="msg" aria-live="polite"></p>
+<script>
+const $=id=>document.getElementById(id);
+const colors=['#bfe8df','#8fded0','#5fd0c4','#ffe08a','#ffc83d','#ffa647','#ff8a5c','#ff7096','#e48bf0','#b79cff','#8fb4ff'];
+let g,score,prev,won,best=0;
+function save(){try{localStorage.setItem('jor',JSON.stringify({g,score,best,won}))}catch(e){}}
+function add(){const e=g.map((v,i)=>v?-1:i).filter(i=>i>=0);if(!e.length)return -1;const i=e[Math.random()*e.length|0];g[i]=Math.random()<.9?2:4;return i}
+function draw(pops=[]){
+  $('board').innerHTML=g.map((v,i)=>`<div class="t${pops.includes(i)?' pop':''}"${v?` style="background:${colors[Math.min(Math.log2(v)-1,10)]}"`:''}>${v||''}</div>`).join('');
+  $('s').textContent=score;$('b').textContent=best;
+}
+function start(){g=Array(16).fill(0);score=0;prev=null;won=false;add();add();$('msg').textContent='Swipe karein aur ek jaise number jorein';draw();save()}
+function stuck(){return g.every((v,i)=>v&&!(i%4<3&&v===g[i+1])&&!(i<12&&v===g[i+4]))}
+function move(d){
+  const old=[...g],oldScore=score,pops=[];
+  for(let n=0;n<4;n++){
+    let line=[0,1,2,3].map(k=>d==='l'?n*4+k:d==='r'?n*4+3-k:d==='u'?k*4+n:(3-k)*4+n);
+    const vals=line.map(i=>g[i]).filter(v=>v),out=[];
+    for(let k=0;k<vals.length;k++){
+      if(vals[k]===vals[k+1]){out.push(vals[k]*2);score+=vals[k]*2;pops.push(line[out.length-1]);k++}
+      else out.push(vals[k]);
+    }
+    line.forEach((i,k)=>g[i]=out[k]||0);
+  }
+  if(g.every((v,i)=>v===old[i]))return;
+  prev={g:old,score:oldScore};
+  pops.push(add());
+  best=Math.max(best,score);
+  if(!won&&g.includes(2048)){won=true;$('msg').textContent='Mubarak! Aap ne 2048 bana liya 🎉'}
+  if(stuck())$('msg').textContent='Game over! Naya game dabayein';
+  draw(pops);save();
+}
+$('new').onclick=start;
+$('undo').onclick=()=>{if(!prev)return;g=prev.g;score=prev.score;prev=null;$('msg').textContent='';draw();save()};
+addEventListener('keydown',e=>{const d={ArrowLeft:'l',ArrowRight:'r',ArrowUp:'u',ArrowDown:'d'}[e.key];if(d){e.preventDefault();move(d)}});
+let x,y;
+$('board').addEventListener('pointerdown',e=>{x=e.clientX;y=e.clientY;$('board').setPointerCapture(e.pointerId)});
+$('board').addEventListener('pointerup',e=>{const a=e.clientX-x,b=e.clientY-y;if(Math.max(Math.abs(a),Math.abs(b))<25)return;move(Math.abs(a)>Math.abs(b)?(a>0?'r':'l'):(b>0?'d':'u'))});
+try{const s=JSON.parse(localStorage.getItem('jor'));if(s){({g,score,best,won}=s);draw()}else start()}catch(e){start()}
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js");
+</script>
+</body>
+</html>
